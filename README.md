@@ -10,24 +10,82 @@ Most of my day job is building the reporting layer that commercial teams run on.
 
 ## Architecture
 
+| Folder | Materialised as | Job |
+|---|---|---|
+| `models/00_staging` | views | 1:1 with each source table: renamed, typed, PII dropped |
+| `models/01_intermediate` | ephemeral | Order items joined to product and order context; margin and discount worked out once |
+| `models/02_marts/core` | tables (fact is incremental) | `fct_order_items`, `dim_products`, `dim_customers` |
+| `models/02_marts/pricing` | tables | Category × month, and department × price band |
+
+## How the code runs
+
+dbt doesn't run files in folder order. It reads every `ref()` in the SQL, builds a dependency graph (DAG) and runs each model once everything upstream has finished. Independent models run in parallel.
+
+```mermaid
+flowchart TD
+    subgraph SRC["bigquery-public-data.thelook_ecommerce"]
+        s_users[("users")]
+        s_orders[("orders")]
+        s_items[("order_items")]
+        s_products[("products")]
+    end
+
+    subgraph STG["00_staging · views"]
+        stg_users["stg_thelook__users"]
+        stg_orders["stg_thelook__orders"]
+        stg_items["stg_thelook__order_items"]
+        stg_products["stg_thelook__products"]
+    end
+
+    subgraph INT["01_intermediate · ephemeral"]
+        int_enriched["int_order_items__enriched"]
+    end
+
+    subgraph CORE["02_marts/core"]
+        fct["fct_order_items · incremental"]
+        dim_products["dim_products"]
+        dim_customers["dim_customers"]
+    end
+
+    subgraph PRICING["02_marts/pricing"]
+        mart_cat["mart_pricing__category_monthly"]
+        mart_band["mart_pricing__price_band_performance"]
+    end
+
+    snap["snap_products · snapshot"]
+
+    s_users --> stg_users
+    s_orders --> stg_orders
+    s_items --> stg_items
+    s_products --> stg_products
+
+    stg_orders --> int_enriched
+    stg_items --> int_enriched
+    stg_products --> int_enriched
+    int_enriched --> fct
+
+    stg_products --> dim_products
+    stg_products --> snap
+    stg_users --> dim_customers
+    fct --> dim_customers
+
+    fct --> mart_cat
+    fct --> mart_band
+    dim_products --> mart_cat
+    dim_products --> mart_band
 ```
-bigquery-public-data.thelook_ecommerce
-        │
-        ▼
- staging      stg_thelook__*            1:1 with source · renamed, typed, PII dropped · views
-        │
-        ▼
- intermediate int_order_items__enriched  item + product + order context, margin and discount · ephemeral
-        │
-        ▼
- marts/core     fct_order_items          incremental (merge), partitioned by month, clustered
-                dim_products             price band, list margin
-                dim_customers            lifetime value, lifestage
-        │
-        ▼
- marts/pricing  mart_pricing__category_monthly        price, discount depth, returns and margin by month
-                mart_pricing__price_band_performance  where in the price ladder margin is made or lost
-```
+
+In a `dbt build`, that works out as:
+
+1. **Staging views** build in parallel, each followed by its tests. A failing test skips everything downstream.
+2. **`int_order_items__enriched`** never becomes a table. It's ephemeral, so dbt compiles it into `fct_order_items` as a CTE.
+3. **`dim_products` and `snap_products`** only need products staging, so they run alongside the fact table.
+4. **`fct_order_items`** waits for orders, order items and products staging.
+5. **`dim_customers`** waits for users staging and the fact table, because it sums lifetime revenue from it.
+6. **The fact table's relationship tests** wait until both dimensions exist.
+7. **The pricing marts** build last, followed by the singular revenue test.
+
+To see the graph yourself: `dbt docs generate && dbt docs serve` opens it as a clickable lineage view, and `dbt ls -s +mart_pricing__category_monthly` lists a model and everything upstream of it.
 
 ## Modelling decisions
 
@@ -39,7 +97,7 @@ bigquery-public-data.thelook_ecommerce
 | `mart_pricing__*` | category × month, department × price band | Pre-aggregated for BI tools; returns netted out of revenue and margin |
 
 **Trade-offs**
-- **Incremental with a 3-day lookback.** Returns and cancellations arrive after the order, so a pure append would understate returns. The lookback (`var: lookback_days`) re-merges recent rows. A longer window is more accurate but costs more.
+- **Incremental with a 16-day lookback.** Returns and cancellations can arrive up to about two weeks after the order, so a pure append would understate returns. The lookback (`var: lookback_days`) re-merges recent rows. A longer window is more accurate but costs more.
 - **Partition by month, not day.** At this data volume, daily partitions would be tiny. Google advises against partitions much under about 1 GB, and monthly still prunes well for the date ranges the marts use.
 - **Ephemeral intermediate layer.** It's only used by one fact model, so there's no reason to store it.
 - **PII is dropped at staging**, so it can never leak into a mart.
