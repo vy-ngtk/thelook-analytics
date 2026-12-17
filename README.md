@@ -31,28 +31,28 @@ flowchart TD
     end
 
     subgraph STG["00_staging · views"]
-        stg_users["stg_thelook__users"]
-        stg_orders["stg_thelook__orders"]
-        stg_items["stg_thelook__order_items"]
-        stg_products["stg_thelook__products"]
+        stg_users["stg_thelook__<br>users"]
+        stg_orders["stg_thelook__<br>orders"]
+        stg_items["stg_thelook__<br>order_items"]
+        stg_products["stg_thelook__<br>products"]
     end
 
     subgraph INT["01_intermediate · ephemeral"]
-        int_enriched["int_order_items__enriched"]
+        int_enriched["int_order_items__<br>enriched"]
     end
 
     subgraph CORE["02_marts/core"]
-        fct["fct_order_items · incremental"]
+        fct["fct_order_items<br>(incremental)"]
         dim_products["dim_products"]
         dim_customers["dim_customers"]
     end
 
     subgraph PRICING["02_marts/pricing"]
-        mart_cat["mart_pricing__category_monthly"]
-        mart_band["mart_pricing__price_band_performance"]
+        mart_cat["mart_pricing__<br>category_monthly"]
+        mart_band["mart_pricing__<br>price_band_performance"]
     end
 
-    snap["snap_products · snapshot"]
+    snap["snap_products<br>(snapshot)"]
 
     s_users --> stg_users
     s_orders --> stg_orders
