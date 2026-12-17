@@ -10,14 +10,17 @@ macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+vars:
+  lookback_days: 16
+
 models:
   thelook_analytics:
-    staging:
+    "00_staging":
       +materialized: view
       +schema: staging
-    intermediate:
+    "01_intermediate":
       +materialized: ephemeral
-    marts:
+    "02_marts":
       +materialized: table
       core:
         +schema: core
