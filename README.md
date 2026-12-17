@@ -127,6 +127,6 @@ A BigQuery sandbox (free, no billing) is enough for this project. Sandbox tables
 
 ## What I'd add next
 
-- An exposures file linking marts to a Looker or Looker Studio dashboard
-- Source freshness checks on a real, regularly loaded source
-- The dbt Semantic Layer (MetricFlow) for net revenue and margin metrics
+- **A Looker semantic layer on the marts.** LookML views for `fct_order_items`, `dim_products` and `dim_customers`, joined in one explore, with net revenue, gross margin, margin % and return rate defined once as measures. dbt would own the tables, and Looker the business definitions.
+- **Pricing aggregation in Looker.** Rebuild the category-by-month and price-band summaries as Looker aggregate tables, using aggregate awareness. Dashboards would hit small pre-aggregated tables, while ad-hoc questions fall back to the fact table. Then compare that against keeping them as dbt marts on cost, freshness and who owns the logic.
+- **Source freshness checks** on a real, regularly loaded source.
