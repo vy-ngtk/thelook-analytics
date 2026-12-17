@@ -1,0 +1,11 @@
+# Tracks price and cost changes to products over time (SCD Type 2).
+# thelook's product table is mostly static, so this demonstrates the pattern;
+# in a real business this is how you'd keep price history for elasticity work.
+snapshots:
+  - name: snap_products
+    relation: ref('stg_thelook__products')
+    config:
+      schema: snapshots
+      unique_key: product_id
+      strategy: check
+      check_cols: [retail_price, unit_cost]

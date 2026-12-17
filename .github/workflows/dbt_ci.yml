@@ -1,0 +1,48 @@
+name: dbt CI
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  dbt-build:
+    runs-on: ubuntu-latest
+    env:
+      GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+      GCP_KEYFILE_PATH: ${{ github.workspace }}/keyfile.json
+      DBT_PROFILES_DIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dbt
+        run: pip install "dbt-core~=1.11.0" "dbt-bigquery~=1.11.0"
+
+      - name: Write credentials
+        run: echo '${{ secrets.GCP_SA_KEY }}' > keyfile.json
+
+      - name: Set up profile
+        run: cp profiles.yml.example profiles.yml
+
+      - name: dbt deps
+        run: dbt deps
+
+      - name: dbt build (CI target)
+        run: dbt build --target ci
+
+      - name: Drop CI dataset
+        if: always()
+        run: |
+          pip install google-cloud-bigquery
+          python -c "
+          from google.cloud import bigquery
+          import os
+          c = bigquery.Client.from_service_account_json('keyfile.json', project=os.environ['GCP_PROJECT'])
+          prefix = 'dbt_ci_${{ github.run_id }}'
+          for ds in c.list_datasets():
+              if ds.dataset_id.startswith(prefix):
+                  c.delete_dataset(ds.dataset_id, delete_contents=True, not_found_ok=True)
+          "

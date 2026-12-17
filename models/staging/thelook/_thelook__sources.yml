@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: thelook
+    description: Google's fictional e-commerce dataset (BigQuery public data).
+    database: bigquery-public-data
+    schema: thelook_ecommerce
+    tables:
+      - name: orders
+      - name: order_items
+      - name: products
+      - name: users

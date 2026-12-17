@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: mart_pricing__category_monthly
+    description: Monthly volume, realised price, discount depth, returns and margin by category.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_month, department, category]
+    columns:
+      - name: return_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_pricing__price_band_performance
+    description: Margin and return performance by department and price band.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [department, price_band]

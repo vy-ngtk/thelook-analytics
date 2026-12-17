@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: >
+      Order-item fact table. Grain: one row per order item. Incremental (merge) with a
+      configurable lookback window (var: lookback_days) to capture late returns and cancellations.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: user_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: user_id
+      - name: sale_price
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: dim_products
+    description: "Product dimension with list margin and price band. Grain: one row per product."
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: price_band
+        data_tests: [not_null]
+
+  - name: dim_customers
+    description: "Customer dimension with lifetime value and lifestage. Grain: one row per customer."
+    columns:
+      - name: user_id
+        data_tests: [unique, not_null]
+      - name: customer_lifestage
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['never purchased', 'one-time', 'repeat']

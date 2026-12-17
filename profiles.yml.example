@@ -1,0 +1,19 @@
+# Copy to ~/.dbt/profiles.yml and fill in your own GCP project.
+thelook_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth            # run `gcloud auth application-default login` first
+      project: your-gcp-project
+      dataset: dbt_vy          # your personal dev dataset
+      location: US             # thelook_ecommerce lives in the US multi-region
+      threads: 4
+    ci:
+      type: bigquery
+      method: service-account
+      project: "{{ env_var('GCP_PROJECT') }}"
+      keyfile: "{{ env_var('GCP_KEYFILE_PATH') }}"
+      dataset: "dbt_ci_{{ env_var('GITHUB_RUN_ID', 'local') }}"
+      location: US
+      threads: 4
