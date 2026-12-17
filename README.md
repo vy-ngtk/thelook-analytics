@@ -128,5 +128,5 @@ A BigQuery sandbox (free, no billing) is enough for this project. Sandbox tables
 ## What I'd add next
 
 - **A Looker semantic layer on the marts.** LookML views for `fct_order_items`, `dim_products` and `dim_customers`, joined in one explore, with net revenue, gross margin, margin % and return rate defined once as measures. dbt would own the tables, and Looker the business definitions.
-- **Pricing aggregation in Looker.** Rebuild the category-by-month and price-band summaries as Looker aggregate tables, using aggregate awareness. Dashboards would hit small pre-aggregated tables, while ad-hoc questions fall back to the fact table. Then compare that against keeping them as dbt marts on cost, freshness and who owns the logic.
+- **Choose where the gold layer sits.** The pricing summaries could stay as dbt marts in the warehouse, or move into Looker as aggregate tables, using aggregate awareness over the fact table. Warehouse marts can be reused by any tool and are tested in CI. Looker aggregates keep one tool in charge of definitions and let ad-hoc questions fall back to the fact table. The right answer depends on how the team defines its gold layer and who consumes it, so I'd build both and compare them on cost, freshness and ownership.
 - **Source freshness checks** on a real, regularly loaded source.
