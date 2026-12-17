@@ -10,14 +10,14 @@
 }}
 
 -- Grain: one row per order item.
--- Incremental with a 3-day lookback so late status changes (returns, cancellations) are picked up.
+-- Incremental with a 16-day lookback so late status changes (returns, cancellations) are picked up.
 
 select *
 from {{ ref('int_order_items__enriched') }}
 
 {% if is_incremental() %}
 where order_date >= (
-    select date_sub(max(order_date), interval {{ var('lookback_days', 3) }} day)
+    select date_sub(max(order_date), interval {{ var('lookback_days', 16) }} day)
     from {{ this }}
 )
 {% endif %}
